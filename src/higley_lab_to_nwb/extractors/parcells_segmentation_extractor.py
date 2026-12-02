@@ -41,7 +41,8 @@ class ParcellsSegmentationExtractor(SegmentationExtractor):
         self._image_shape = tuple(image_size)
         n_rows, n_cols = self._image_shape
 
-        traces = loadmat(file_path, variable_names=["parcels_time_trace"])["parcels_time_trace"].T
+        # float32, like the DF/F images and the Allen parcel traces; the .mat stores float64
+        traces = loadmat(file_path, variable_names=["parcels_time_trace"])["parcels_time_trace"].T.astype("float32")
         parcels_gal = loadmat(file_path, variable_names=["parcels_gal"])["parcels_gal"]
         pixel_list_per_roi = parcels_gal[0]["ROI_list"][0]["pixel_list"][0]
         if len(pixel_list_per_roi) != traces.shape[1]:
