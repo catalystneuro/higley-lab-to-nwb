@@ -4,7 +4,7 @@ from pathlib import Path
 
 import numpy as np
 from neuroconv.datainterfaces import ExternalVideoInterface, FacemapInterface
-from neuroconv.tools.nwb_helpers import configure_and_write_nwbfile
+from neuroconv.tools.nwb_helpers import configure_and_write_nwbfile, make_nwbfile_from_metadata
 from neuroconv.utils import dict_deep_update, load_dict_from_file
 
 from higley_lab_to_nwb.interfaces import (
@@ -258,10 +258,12 @@ def session_to_nwb(
     converter.validate_metadata(metadata=metadata)
     converter.validate_conversion_options(conversion_options=conversion_options)
     converter.temporally_align_data_interfaces(metadata=metadata, conversion_options=conversion_options)
-    nwbfile = converter.create_nwbfile(metadata=metadata, conversion_options=conversion_options)
-    nwbfile.processing["ophys"].description = (
-        "Processed optical physiology: DF/F images, and the parcellations of them."
+    # The ophys module's description can only be set when it is created, before the interfaces add to it
+    nwbfile = make_nwbfile_from_metadata(metadata=metadata)
+    nwbfile.create_processing_module(
+        name="ophys", description="Processed optical physiology: DF/F images, and the parcellations of them."
     )
+    converter.add_to_nwbfile(nwbfile=nwbfile, metadata=metadata, conversion_options=conversion_options)
 
     # Shuffle before gzip for the raw (uint16) and DF/F (float32) images
     backend_configuration = converter.get_default_backend_configuration(nwbfile=nwbfile, backend="hdf5")
