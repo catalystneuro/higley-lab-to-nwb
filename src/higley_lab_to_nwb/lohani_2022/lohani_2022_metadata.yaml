@@ -1,7 +1,7 @@
 NWBFile:
   related_publications:
     - https://doi.org/10.1038/s41593-022-01202-6
-    - https://github.com/cardin-higley-lab/Lohani_Moberly_et_al_2022
+  notes: The lab's preprocessing and analysis code, which the processing descriptions in this file refer to, is at https://github.com/cardin-higley-lab/Lohani_Moberly_et_al_2022.
   keywords: [calcium imaging, ACh imaging, cholinergic activity, neocortex activity, dual-color mesoscopic imaging]
   experiment_description: Dual-color mesoscopic imaging of both ACh and calcium across the neocortex of awake mice to investigate their relationships with behavioral variables. We find that higher arousal, categorized by different motor behaviors, is associated with spatiotemporally dynamic patterns of cholinergic modulation and enhanced large-scale network correlations. Overall, our findings demonstrate that ACh provides a highly dynamic and spatially heterogeneous signal that links fluctuations in behavior to functional reorganization of cortical networks.
   institution: Yale University School of Medicine
@@ -16,13 +16,25 @@ Subject:
   age: P60D/P100D
   sex: U
   strain: C57BL/6J
+  description: C57BL/6J mouse expressing ACh3.0 and jRCaMP1b throughout the brain after bilateral transverse sinus injections of AAV9-hsyn-ACh3.0 and AAV9-hsyn-NES-jRCaMP1b at P0-P1 (see virus). As an adult it was implanted with a headpost and its skull prepared for transcranial imaging (see surgery), and imaged head-fixed on a wheel. The paper used male and female mice; the sex of each mouse is not in the shared data.
+DeviceModels:
+  flir_blackfly_s:
+    name: Blackfly S USB3
+    manufacturer: FLIR
+    description: Miniature CMOS camera, called Blackfly s-USB3 in the paper's Methods.
+Devices:
+  face_video_camera:
+    name: FaceCamera
+    description: CMOS camera that imaged the face, including the pupil and whiskers, at 10 Hz under infrared LED illumination.
+    device_model_metadata_key: flir_blackfly_s
 ExternalResources:
   species:
     Mus musculus:
       id: NCBITaxon:10090
       uri: http://purl.obolibrary.org/obo/NCBITaxon_10090
   anatomical_structures:
-    Neocortex:
+    # The Allen CCF name for the neocortex; UBERON lists "isocortex" as a synonym of neocortex
+    Isocortex:
       id: UBERON:0001950
       uri: http://purl.obolibrary.org/obo/UBERON_0001950
 # Not NWB metadata: session_to_nwb picks the NWBFile session_description by the session type in the session id.

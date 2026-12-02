@@ -18,7 +18,7 @@ Ophys:
       device_metadata_key: mesoscope
       excitation_lambda: 470.0  # in nm
       imaging_rate: 10.0  # in Hz, per excitation channel
-      location: Neocortex
+      location: Isocortex
       indicator: ACh3.0
       optical_channel:
         - name: Green
@@ -30,7 +30,7 @@ Ophys:
       device_metadata_key: mesoscope
       excitation_lambda: 395.0  # in nm
       imaging_rate: 10.0  # in Hz, per excitation channel
-      location: Neocortex
+      location: Isocortex
       indicator: ACh3.0
       optical_channel:
         - name: Green
@@ -42,7 +42,7 @@ Ophys:
       device_metadata_key: mesoscope
       excitation_lambda: 575.0  # in nm
       imaging_rate: 10.0  # in Hz, per excitation channel
-      location: Neocortex
+      location: Isocortex
       indicator: jRCaMP1b
       optical_channel:
         - name: Red
