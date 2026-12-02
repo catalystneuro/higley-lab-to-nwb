@@ -6,15 +6,16 @@ from nwbinspector import format_messages, inspect_all, save_report
 
 from higley_lab_to_nwb.lohani_2022.lohani_2022_convert_session import session_to_nwb
 
-root_path = Path("F:")
+root_path = Path("H:/")
 data_dir_path = root_path / "Higley-CN-data-share"
 output_dir_path = root_path / "Higley-conversion_nwb"
 allen_parcels_file_path = data_dir_path / "parcells_updated121519.mat"
 stub_test = False
 verbose = True
 
-raw_data_dir_path = data_dir_path / "Lohani22 Meso Data"
-for folder_path in sorted(path for path in raw_data_dir_path.iterdir() if path.is_dir()):
+# The raw session folders, named "{date}_{subject_id}_{session_type}", are at the top of the data share
+session_folder_paths = sorted(data_dir_path.glob("[0-9]" * 8 + "_grabAM*"))
+for folder_path in session_folder_paths:
     session_id = folder_path.name
     _, subject_id, _ = session_id.split("_", 2)
     if verbose:
@@ -23,7 +24,7 @@ for folder_path in sorted(path for path in raw_data_dir_path.iterdir() if path.i
     session_to_nwb(
         folder_path=folder_path,
         parcellation_folder_path=data_dir_path
-        / "Lohani22 Parcellated data"
+        / "Lohani Parcellated Data"
         / subject_id.replace("AM", "")
         / "imaging with 575 excitation"
         / session_id,
