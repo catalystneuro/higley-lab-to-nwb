@@ -9,11 +9,11 @@ FIRST_DFF_FRAME_INDEX = 499
 # The parcellation traces have 300 frames fewer than the DF/F; their frame 0 is DF/F frame 150.
 FIRST_PARCELLATED_FRAME_INDEX = FIRST_DFF_FRAME_INDEX + 150
 
-# Excitation -> the name of its LED channel in Spike2SignalsInterface and its channel in final_dFoF_parcels.mat
-EXCITATIONS = dict(
-    Blue=("TTLSignalBlueLED", "blue"),
-    Violet=("TTLSignalVioletLED", "uv"),
-    Green=("TTLSignalGreenLED", "green"),
+# Signal -> the name of its excitation LED channel in Spike2SignalsInterface and its channel in final_dFoF_parcels.mat
+SIGNALS = dict(
+    ACh=("TTLSignalBlueLED", "blue"),
+    Control=("TTLSignalVioletLED", "uv"),
+    Calcium=("TTLSignalGreenLED", "green"),
 )
 
 
@@ -36,34 +36,34 @@ def _set_frame_times(interface, pulse_times: np.ndarray, first_pulse_index: int,
 class Lohani2022NWBConverter(ConverterPipe):
     """The interfaces of one Lohani 2022 session, aligned to the Spike2 clock.
 
-    The interfaces are named: "Spike2Signals", "Imaging{Excitation}" and "DFFImaging{Excitation}" for each
-    excitation in EXCITATIONS, "ParcellsSegmentation", "AllenParcels", "Video", "Facemap", "ProcessedWheelSignal",
-    "VisualStimulus" and "Airpuff". All but "Spike2Signals" are optional.
+    The interfaces are named: "Spike2Signals", "Imaging{Signal}" and "DFFImaging{Signal}" for each signal in
+    SIGNALS, "ParcellsSegmentation", "AllenParcels", "Video", "Facemap", "ProcessedWheelSignal", "VisualStimulus" and
+    "Airpuff". All but "Spike2Signals" are optional.
     """
 
     def temporally_align_data_interfaces(self, metadata: dict | None = None, conversion_options: dict | None = None):
         interfaces = self.data_interface_objects
         spike2 = interfaces["Spike2Signals"]
 
-        for excitation, (ttl_channel_name, parcels_channel) in EXCITATIONS.items():
+        for signal, (ttl_channel_name, parcels_channel) in SIGNALS.items():
             led_times = spike2.get_event_times_from_ttl_channel_name(channel_name=ttl_channel_name)
 
-            if f"Imaging{excitation}" in interfaces:
-                _set_frame_times(interfaces[f"Imaging{excitation}"], led_times, 0, name=f"Imaging{excitation}")
-            if f"DFFImaging{excitation}" in interfaces:
+            if f"Imaging{signal}" in interfaces:
+                _set_frame_times(interfaces[f"Imaging{signal}"], led_times, 0, name=f"Imaging{signal}")
+            if f"DFFImaging{signal}" in interfaces:
                 _set_frame_times(
-                    interfaces[f"DFFImaging{excitation}"],
+                    interfaces[f"DFFImaging{signal}"],
                     led_times,
                     FIRST_DFF_FRAME_INDEX,
-                    name=f"DFFImaging{excitation}",
+                    name=f"DFFImaging{signal}",
                 )
             # The Allen parcel traces are averages of the DF/F frames, so they start with them
             if "AllenParcels" in interfaces:
                 interfaces["AllenParcels"].set_aligned_starting_time(
                     channel=parcels_channel, starting_time=led_times[FIRST_DFF_FRAME_INDEX]
                 )
-            # The functional parcellation is computed on the Green excitation (calcium) DF/F
-            if excitation == "Green" and "ParcellsSegmentation" in interfaces:
+            # The functional parcellation is computed on the calcium DF/F
+            if signal == "Calcium" and "ParcellsSegmentation" in interfaces:
                 _set_frame_times(
                     interfaces["ParcellsSegmentation"],
                     led_times,

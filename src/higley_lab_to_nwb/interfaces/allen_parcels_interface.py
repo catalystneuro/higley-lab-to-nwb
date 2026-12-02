@@ -58,11 +58,16 @@ ALLEN_STRUCTURES = {
     "PL": 972,
 }
 
-# Channel of final_dFoF_parcels.mat -> the imaging plane of its DF/F, and what it measures.
+# Channel of final_dFoF_parcels.mat -> the signal it carries (which names its imaging plane, ImagingPlane{signal}),
+# and a description of its DF/F.
 CHANNELS = {
-    "blue": ("ImagingPlaneBlueExcitationGreenChannel", "ACh3.0 (470 nm excitation)"),
-    "uv": ("ImagingPlaneVioletExcitationGreenChannel", "the 395 nm control channel"),
-    "green": ("ImagingPlaneGreenExcitationRedChannel", "jRCaMP1b (575 nm excitation)"),
+    "blue": ("ACh", "the ACh3.0 signal (470 nm excitation), hemodynamically corrected"),
+    "uv": (
+        "Control",
+        "the control signal (ACh3.0, 395 nm excitation), not hemodynamically corrected; it is the activity-independent "
+        "reference of the correction of the ACh and calcium DF/F",
+    ),
+    "green": ("Calcium", "the jRCaMP1b calcium signal (575 nm excitation), hemodynamically corrected"),
 }
 
 
@@ -75,7 +80,12 @@ def _normalize_area(area: str) -> str:
 
 
 class AllenParcelsInterface(BaseDataInterface):
-    """The Allen CCFv3 parcels as one plane segmentation, with the DF/F of each channel averaged over each parcel."""
+    """The Allen CCFv3 parcels, with the DF/F of each channel averaged over each parcel.
+
+    The three channels are registered to the same Allen-aligned frame, so the same masks apply to each. Each channel
+    gets its own plane segmentation, on its own imaging plane, so that the traces of a channel link to the plane they
+    were recorded on.
+    """
 
     def __init__(
         self,
@@ -115,42 +125,7 @@ class AllenParcelsInterface(BaseDataInterface):
         parcels = loadmat(self.source_data["parcels_file_path"], squeeze_me=True, struct_as_record=False)
         parcels = parcels["parcells_new"]
 
-        # The plane segmentation belongs to one imaging plane; the three channels are co-registered to the same
-        # Allen-aligned frame, so the masks apply to each of them.
-        imaging_plane = nwbfile.imaging_planes[CHANNELS["green"][0]]
-        ophys = get_module(nwbfile, name="ophys")
-        if "ImageSegmentation" not in ophys.data_interfaces:
-            ophys.add(ImageSegmentation(name="ImageSegmentation"))
-        plane_segmentation = ophys["ImageSegmentation"].create_plane_segmentation(
-            name="AllenParcelsPlaneSegmentation",
-            description=(
-                "The 56 Allen CCFv3 parcels (28 per hemisphere) the lab's code averages the DF/F over "
-                "(parcells_updated121519.mat, pixels2rois.m). The images of the three channels were co-registered and "
-                "registered to CCFv3 with manually selected control points, so the masks apply to all of them; the "
-                "plane segmentation is attached to the jRCaMP1b imaging plane only because NWB needs one."
-            ),
-            imaging_plane=imaging_plane,
-        )
-        plane_segmentation.add_column(name="area", description="The parcel's label in the lab's parcellation.")
-        plane_segmentation.add_column(name="area_description", description="The parcel's area.")
-        plane_segmentation.add_column(name="hemisphere", description="'left' or 'right', from the label's prefix.")
-        plane_segmentation.add_column(
-            name="allen_acronym",
-            description="The Allen Mouse Brain Atlas acronym of the parcel's area. The lab's labels spell some of "
-            "them differently (VlSp for VISp, Tea for TEa, SSP for SSp).",
-        )
-        plane_segmentation.add_column(
-            name="allen_structure_id",
-            description="The Allen Mouse Brain Atlas structure id of the parcel's area (structure graph 1), or -1 for "
-            "the superior colliculus, which the atlas divides into SCs and SCm.",
-        )
-        plane_segmentation.add_column(
-            name="excluded_in_paper",
-            description=(
-                "True for the parcels the paper leaves out of its analyses (PL, ACA and RSPv for midline vasculature, "
-                "SC and IC as colliculus), which leaves the 23 parcels per hemisphere it reports."
-            ),
-        )
+        parcels_rows = []
         for index, (label, description) in enumerate(zip(parcels.names, parcels.description)):
             hemisphere, area = label.split("-", 1)
             hemisphere = {"L": "left", "R": "right"}[hemisphere]
@@ -165,37 +140,76 @@ class AllenParcelsInterface(BaseDataInterface):
             frame_rows = n_rows - 1 - cols
             frame_cols = n_cols - 1 - rows
             pixel_mask = [(int(col), int(row), 1.0) for row, col in zip(frame_rows, frame_cols)]
-            plane_segmentation.add_roi(
-                pixel_mask=pixel_mask,
-                area=label,
-                area_description=f"{hemisphere.capitalize()} {area_description}",
-                hemisphere=hemisphere,
-                allen_acronym=allen_acronym,
-                allen_structure_id=-1 if allen_structure_id is None else allen_structure_id,
-                excluded_in_paper=allen_acronym in EXCLUDED_AREAS,
+            parcels_rows.append(
+                dict(
+                    pixel_mask=pixel_mask,
+                    area=label,
+                    area_description=f"{hemisphere.capitalize()} {area_description}",
+                    hemisphere=hemisphere,
+                    allen_acronym=allen_acronym,
+                    allen_structure_id=-1 if allen_structure_id is None else allen_structure_id,
+                    excluded_in_paper=allen_acronym in EXCLUDED_AREAS,
+                )
             )
 
+        ophys = get_module(nwbfile, name="ophys")
+        if "ImageSegmentation" not in ophys.data_interfaces:
+            ophys.add(ImageSegmentation(name="ImageSegmentation"))
         if "Fluorescence" not in ophys.data_interfaces:
             ophys.add(Fluorescence(name="Fluorescence"))
-        rois = plane_segmentation.create_roi_table_region(
-            region=list(range(len(parcels.names))), description="All 56 Allen CCFv3 parcels."
-        )
         with h5py.File(self.source_data["file_path"], "r") as file:
-            for channel, (_, measure) in CHANNELS.items():
+            for channel, (signal, measure) in CHANNELS.items():
                 if self.starting_times[channel] is None:
                     raise ValueError(f"Set the starting time of the '{channel}' channel before adding it.")
+                plane_segmentation = ophys["ImageSegmentation"].create_plane_segmentation(
+                    name=f"PlaneSegmentationAllenParcels{signal}",
+                    description=(
+                        "The 56 Allen CCFv3 parcels (28 per hemisphere) the lab's code averages the DF/F over "
+                        "(parcells_updated121519.mat, pixels2rois.m). The images of the three channels were "
+                        "co-registered and registered to CCFv3 with manually selected control points, so the same "
+                        f"masks apply to each; this table holds them for the {signal} imaging plane."
+                    ),
+                    imaging_plane=nwbfile.imaging_planes[f"ImagingPlane{signal}"],
+                )
+                plane_segmentation.add_column(name="area", description="The parcel's label in the lab's parcellation.")
+                plane_segmentation.add_column(name="area_description", description="The parcel's area.")
+                plane_segmentation.add_column(
+                    name="hemisphere", description="'left' or 'right', from the label's prefix."
+                )
+                plane_segmentation.add_column(
+                    name="allen_acronym",
+                    description="The Allen Mouse Brain Atlas acronym of the parcel's area. The lab's labels spell some "
+                    "of them differently (VlSp for VISp, Tea for TEa, SSP for SSp).",
+                )
+                plane_segmentation.add_column(
+                    name="allen_structure_id",
+                    description="The Allen Mouse Brain Atlas structure id of the parcel's area (structure graph 1), or "
+                    "-1 for the superior colliculus, which the atlas divides into SCs and SCm.",
+                )
+                plane_segmentation.add_column(
+                    name="excluded_in_paper",
+                    description=(
+                        "True for the parcels the paper leaves out of its analyses (PL, ACA and RSPv for midline "
+                        "vasculature, SC and IC as colliculus), which leaves the 23 parcels per hemisphere it reports."
+                    ),
+                )
+                for row in parcels_rows:
+                    plane_segmentation.add_roi(**row)
+
                 data = file["dFoF_parcells"][channel]
                 data = data[:100] if stub_test else data[()]
                 ophys["Fluorescence"].add_roi_response_series(
                     RoiResponseSeries(
-                        name=f"AllenParcelsDfOverF{channel.capitalize()}",
+                        name=f"DfOverFAllenParcels{signal}",
                         description=(
                             f"DF/F of {measure}, averaged over the active pixels of each Allen parcel (pixels2rois.m). "
                             "A parcel is NaN throughout when fewer than 25% of its pixels are active, as for parcels "
                             "at the edge of the window."
                         ),
                         data=data.astype("float32"),
-                        rois=rois,
+                        rois=plane_segmentation.create_roi_table_region(
+                            region=list(range(len(parcels_rows))), description="All 56 Allen CCFv3 parcels."
+                        ),
                         unit="n.a.",
                         starting_time=self.starting_times[channel],
                         rate=self.source_data["sampling_frequency"],

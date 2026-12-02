@@ -1,4 +1,6 @@
 # Keyed ophys metadata (NeuroConv >= 0.11). The keys are handles that link the entries; `name` is the name in the file.
+# Each object is named by the signal it carries, as the paper names them: ACh (ACh3.0, 470 nm excitation), Calcium
+# (jRCaMP1b, 575 nm excitation) and Control (ACh3.0, 395 nm excitation).
 DeviceModels:
   hamamatsu_orca_flash:
     name: C13440-20C
@@ -12,9 +14,9 @@ Devices:
     device_model_metadata_key: hamamatsu_orca_flash
 Ophys:
   ImagingPlanes:
-    blue:
-      name: ImagingPlaneBlueExcitationGreenChannel
-      description: Imaging plane for the Green channel recorded during Blue (470/24 nm) excitation.
+    ach:
+      name: ImagingPlaneACh
+      description: ACh3.0 fluorescence, imaged on the Green channel (525/50 nm emission) during Blue (470/24 nm) excitation.
       device_metadata_key: mesoscope
       excitation_lambda: 470.0  # in nm
       imaging_rate: 10.0  # in Hz, per excitation channel
@@ -24,9 +26,9 @@ Ophys:
         - name: Green
           description: Green channel of the microscope, 525/50 nm emission filter (Chroma).
           emission_lambda: 525.0
-    violet:
-      name: ImagingPlaneVioletExcitationGreenChannel
-      description: Imaging plane for the Green channel recorded during Violet (395/25 nm) excitation.
+    control:
+      name: ImagingPlaneControl
+      description: The control channel of the paper. ACh3.0 fluorescence, imaged on the Green channel (525/50 nm emission) during Violet (395/25 nm) excitation, at which ACh3.0 fluorescence depends much less on ACh. It is the activity-independent reference of the hemodynamic correction of the ACh and calcium signals.
       device_metadata_key: mesoscope
       excitation_lambda: 395.0  # in nm
       imaging_rate: 10.0  # in Hz, per excitation channel
@@ -36,9 +38,9 @@ Ophys:
         - name: Green
           description: Green channel of the microscope, 525/50 nm emission filter (Chroma).
           emission_lambda: 525.0
-    green:
-      name: ImagingPlaneGreenExcitationRedChannel
-      description: Imaging plane for the Red channel recorded during Green (575/25 nm) excitation.
+    calcium:
+      name: ImagingPlaneCalcium
+      description: jRCaMP1b calcium fluorescence, imaged on the Red channel (630/75 nm emission) during Green (575/25 nm) excitation.
       device_metadata_key: mesoscope
       excitation_lambda: 575.0  # in nm
       imaging_rate: 10.0  # in Hz, per excitation channel
@@ -49,50 +51,50 @@ Ophys:
           description: Red channel of the microscope, 630/75 nm emission filter (Chroma).
           emission_lambda: 630.0
   MicroscopySeries:
-    raw_blue:
-      name: OnePhotonSeriesBlueExcitationGreenChannel
-      description: Imaging data from Green channel recorded with Blue excitation. The three excitation wavelengths were strobed, so each channel was acquired at 10 Hz with 20 ms exposure, at 512 x 512 pixels after 4x pixel binning.
-      imaging_plane_metadata_key: blue
+    raw_ach:
+      name: OnePhotonSeriesACh
+      description: Raw ACh3.0 imaging, Green channel during Blue (470 nm) excitation. The three excitation wavelengths were strobed, so each channel was acquired at 10 Hz with 20 ms exposure, at 512 x 512 pixels after 4x pixel binning.
+      imaging_plane_metadata_key: ach
       unit: n.a.
       binning: 4
       exposure_time: 0.02  # in s
-    raw_violet:
-      name: OnePhotonSeriesVioletExcitationGreenChannel
-      description: Imaging data from Green channel recorded with Violet excitation. The three excitation wavelengths were strobed, so each channel was acquired at 10 Hz with 20 ms exposure, at 512 x 512 pixels after 4x pixel binning.
-      imaging_plane_metadata_key: violet
+    raw_control:
+      name: OnePhotonSeriesControl
+      description: Raw control imaging (ACh3.0 during Violet, 395 nm, excitation), Green channel. The three excitation wavelengths were strobed, so each channel was acquired at 10 Hz with 20 ms exposure, at 512 x 512 pixels after 4x pixel binning.
+      imaging_plane_metadata_key: control
       unit: n.a.
       binning: 4
       exposure_time: 0.02  # in s
-    raw_green:
-      name: OnePhotonSeriesGreenExcitationRedChannel
-      description: Imaging data from Red channel recorded with Green excitation. The three excitation wavelengths were strobed, so each channel was acquired at 10 Hz with 20 ms exposure, at 512 x 512 pixels after 4x pixel binning.
-      imaging_plane_metadata_key: green
+    raw_calcium:
+      name: OnePhotonSeriesCalcium
+      description: Raw jRCaMP1b calcium imaging, Red channel during Green (575 nm) excitation. The three excitation wavelengths were strobed, so each channel was acquired at 10 Hz with 20 ms exposure, at 512 x 512 pixels after 4x pixel binning.
+      imaging_plane_metadata_key: calcium
       unit: n.a.
       binning: 4
       exposure_time: 0.02  # in s
-    dff_blue:
-      name: DFFOnePhotonSeriesBlue
-      description: Processed Imaging data from Green channel recorded with Blue excitation. The raw frames were downsampled to 256 x 256 pixels (and rotated by 180 degrees, in the lab's code), then detrended and baseline corrected to calculate DF/F images. Specifically, for each pixel, a low-pass fir1 filter with 0.001 Hz cutoff was applied to extract the baseline (F0), and DF/F was calculated as (F - F0)/F0, where F is the raw unfiltered signal. The Methods give a 100th-order filter; the lab's preprocessing code uses a filter length of 1000, and the first 499 and last 500 frames are removed to avoid filter edge artifacts, so DF/F frame 0 is raw frame 499. The DF/F images were then registered to the Allen Common Coordinate Framework (CCFv3). They were corrected for hemodynamic artifacts with a spatial linear minimum mean square error estimator on 9 x 9 pixel patches, using the Violet (395 nm) excitation DF/F as the activity-independent reference (Methods, Hemodynamic correction). Pixels without data in the lab's output are NaN.
-      imaging_plane_metadata_key: blue
+    dff_ach:
+      name: DfOverFACh
+      description: DF/F of the ACh3.0 signal (Green channel, Blue excitation), hemodynamically corrected. The raw frames were downsampled to 256 x 256 pixels (and rotated by 180 degrees, in the lab's code), then detrended and baseline corrected to calculate DF/F images. Specifically, for each pixel, a low-pass fir1 filter with 0.001 Hz cutoff was applied to extract the baseline (F0), and DF/F was calculated as (F - F0)/F0, where F is the raw unfiltered signal. The Methods give a 100th-order filter; the lab's preprocessing code uses a filter length of 1000, and the first 499 and last 500 frames are removed to avoid filter edge artifacts, so DF/F frame 0 is raw frame 499. The DF/F images were then registered to the Allen Common Coordinate Framework (CCFv3). They were corrected for hemodynamic artifacts with a spatial linear minimum mean square error estimator on 9 x 9 pixel patches, using the control DF/F (DfOverFControl) as the activity-independent reference (Methods, Hemodynamic correction). Pixels without data in the lab's output are NaN.
+      imaging_plane_metadata_key: ach
       unit: n.a.
-    dff_violet:
-      name: DFFOnePhotonSeriesViolet
-      description: Processed Imaging data from Green channel recorded with Violet excitation. The raw frames were downsampled to 256 x 256 pixels (and rotated by 180 degrees, in the lab's code), then detrended and baseline corrected to calculate DF/F images. Specifically, for each pixel, a low-pass fir1 filter with 0.001 Hz cutoff was applied to extract the baseline (F0), and DF/F was calculated as (F - F0)/F0, where F is the raw unfiltered signal. The Methods give a 100th-order filter; the lab's preprocessing code uses a filter length of 1000, and the first 499 and last 500 frames are removed to avoid filter edge artifacts, so DF/F frame 0 is raw frame 499. The DF/F images were then registered to the Allen Common Coordinate Framework (CCFv3). They were not corrected for hemodynamic artifacts; they are the regressor of that correction for the Blue and Green excitation DF/F. Pixels without data in the lab's output are NaN.
-      imaging_plane_metadata_key: violet
+    dff_control:
+      name: DfOverFControl
+      description: DF/F of the control signal (ACh3.0, Green channel, Violet 395 nm excitation), not hemodynamically corrected. It is the activity-independent reference of the hemodynamic correction of DfOverFACh and DfOverFCalcium, not a measure of ACh or neural activity. The raw frames were downsampled to 256 x 256 pixels (and rotated by 180 degrees, in the lab's code), then detrended and baseline corrected to calculate DF/F images. Specifically, for each pixel, a low-pass fir1 filter with 0.001 Hz cutoff was applied to extract the baseline (F0), and DF/F was calculated as (F - F0)/F0, where F is the raw unfiltered signal. The Methods give a 100th-order filter; the lab's preprocessing code uses a filter length of 1000, and the first 499 and last 500 frames are removed to avoid filter edge artifacts, so DF/F frame 0 is raw frame 499. The DF/F images were then registered to the Allen Common Coordinate Framework (CCFv3). Pixels without data in the lab's output are NaN.
+      imaging_plane_metadata_key: control
       unit: n.a.
-    dff_green:
-      name: DFFOnePhotonSeriesGreen
-      description: Processed Imaging data from Red channel recorded with Green excitation. The raw frames were downsampled to 256 x 256 pixels, registered to the Green channel camera images (and rotated by 180 degrees, in the lab's code), then detrended and baseline corrected to calculate DF/F images. Specifically, for each pixel, a low-pass fir1 filter with 0.001 Hz cutoff was applied to extract the baseline (F0), and DF/F was calculated as (F - F0)/F0, where F is the raw unfiltered signal. The Methods give a 100th-order filter; the lab's preprocessing code uses a filter length of 1000, and the first 499 and last 500 frames are removed to avoid filter edge artifacts, so DF/F frame 0 is raw frame 499. The DF/F images were then registered to the Allen Common Coordinate Framework (CCFv3). They were corrected for hemodynamic artifacts with a spatial linear minimum mean square error estimator on 9 x 9 pixel patches, using the Violet (395 nm) excitation DF/F as the activity-independent reference (Methods, Hemodynamic correction). Pixels without data in the lab's output are NaN.
-      imaging_plane_metadata_key: green
+    dff_calcium:
+      name: DfOverFCalcium
+      description: DF/F of the jRCaMP1b calcium signal (Red channel, Green excitation), hemodynamically corrected. The raw frames were downsampled to 256 x 256 pixels, registered to the Green channel camera images (and rotated by 180 degrees, in the lab's code), then detrended and baseline corrected to calculate DF/F images. Specifically, for each pixel, a low-pass fir1 filter with 0.001 Hz cutoff was applied to extract the baseline (F0), and DF/F was calculated as (F - F0)/F0, where F is the raw unfiltered signal. The Methods give a 100th-order filter; the lab's preprocessing code uses a filter length of 1000, and the first 499 and last 500 frames are removed to avoid filter edge artifacts, so DF/F frame 0 is raw frame 499. The DF/F images were then registered to the Allen Common Coordinate Framework (CCFv3). They were corrected for hemodynamic artifacts with a spatial linear minimum mean square error estimator on 9 x 9 pixel patches, using the control DF/F (DfOverFControl) as the activity-independent reference (Methods, Hemodynamic correction). Pixels without data in the lab's output are NaN.
+      imaging_plane_metadata_key: calcium
       unit: n.a.
   PlaneSegmentations:
-    parcellation:
-      name: ParcellatedPlaneSegmentation
-      description: ROIs of a functional parcellation (local selective spectral clustering) of the calcium DF/F (Red channel, Green excitation). The ROIs are not the Allen CCFv3 parcels analysed in the paper, which are in AllenParcelsPlaneSegmentation.
-      imaging_plane_metadata_key: green
+    lssc:
+      name: PlaneSegmentationLSSCCalcium
+      description: ROIs of a functional parcellation (local selective spectral clustering, LSSC) of the calcium DF/F, computed by the lab's code. The paper does not analyse it; the Allen CCFv3 parcels it analyses are in PlaneSegmentationAllenParcelsACh, PlaneSegmentationAllenParcelsCalcium and PlaneSegmentationAllenParcelsControl.
+      imaging_plane_metadata_key: calcium
   RoiResponses:
-    parcellation:
+    lssc:
       dff:
-        name: RoiResponseSeriesParcellated
-        description: Mean calcium DF/F (Red channel, Green excitation) over each ROI of the functional parcellation. Its frame 0 is DF/F frame 150.
+        name: DfOverFLSSCCalcium
+        description: Mean calcium DF/F over each ROI of the LSSC functional parcellation. Its frame 0 is DF/F frame 150.
         unit: n.a.

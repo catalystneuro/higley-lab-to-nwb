@@ -6,6 +6,7 @@ import numpy as np
 from neuroconv.datainterfaces import ExternalVideoInterface, FacemapInterface
 from neuroconv.tools.nwb_helpers import configure_and_write_nwbfile, make_nwbfile_from_metadata
 from neuroconv.utils import dict_deep_update, load_dict_from_file
+from pynwb.ophys import OnePhotonSeries
 
 from higley_lab_to_nwb.interfaces import (
     AllenParcelsInterface,
@@ -18,7 +19,7 @@ from higley_lab_to_nwb.interfaces import (
 )
 from higley_lab_to_nwb.interfaces.spike2signals_interface import get_streams
 from higley_lab_to_nwb.lohani_2022 import Lohani2022NWBConverter
-from higley_lab_to_nwb.lohani_2022.lohani_2022nwbconverter import EXCITATIONS as CONVERTER_EXCITATIONS
+from higley_lab_to_nwb.lohani_2022.lohani_2022nwbconverter import SIGNALS as CONVERTER_SIGNALS
 from higley_lab_to_nwb.lohani_2022.utils import (
     get_channel_trace_from_mat,
     get_event_times_from_mat,
@@ -26,8 +27,9 @@ from higley_lab_to_nwb.lohani_2022.utils import (
 )
 
 SAMPLING_FREQUENCY = 10.0  # frame rate of each excitation channel, in Hz
-# Excitation -> (camera, index of its first frame in the acquisition cycle, its channel in final_dFoF.mat)
-EXCITATIONS = dict(Blue=("Green", 0, "blue"), Violet=("Green", 1, "uv"), Green=("Red", 2, "green"))
+# Signal -> (camera, index of its first frame in the acquisition cycle, its channel in final_dFoF.mat). ACh is
+# imaged with Blue (470 nm) excitation, Control with Violet (395 nm) and Calcium with Green (575 nm).
+SIGNALS = dict(ACh=("Green", 0, "blue"), Control=("Green", 1, "uv"), Calcium=("Red", 2, "green"))
 # Camera -> the half of the dual-camera frame it occupies
 CAMERA_TO_FRAME_SIDE = dict(Green="right", Red="left")
 
@@ -148,43 +150,41 @@ def session_to_nwb(
         )
         conversion_options["Airpuff"] = dict(stub_test=stub_test)
 
-    # Raw imaging, then the DF/F, of each excitation channel.
-    # Spike2 stops shortly after the last Blue pulse, before the Violet and Green pulses of that cycle, while the
-    # cameras record their frames. Those last Violet and Green frames have no pulse to time them and are left out.
+    # Raw imaging, then the DF/F, of each signal.
+    # Spike2 stops shortly after the last Blue (ACh) pulse, before the Violet (Control) and Green (Calcium) pulses of
+    # that cycle, while the cameras record their frames. Those last frames have no pulse to time them and are left out.
     num_tiff_files = len(list(folder_path.glob(f"{session_id}*.tif")))
-    for excitation, (camera, first_frame_index, _) in EXCITATIONS.items():
-        num_channel_frames = len(range(first_frame_index, num_tiff_files, len(EXCITATIONS)))
+    for signal, (camera, first_frame_index, _) in SIGNALS.items():
+        num_channel_frames = len(range(first_frame_index, num_tiff_files, len(SIGNALS)))
         num_pulses = len(
-            interfaces["Spike2Signals"].get_event_times_from_ttl_channel_name(
-                channel_name=CONVERTER_EXCITATIONS[excitation][0]
-            )
+            interfaces["Spike2Signals"].get_event_times_from_ttl_channel_name(channel_name=CONVERTER_SIGNALS[signal][0])
         )
         if num_channel_frames - num_pulses not in (0, 1):
             raise ValueError(
-                f"{session_id} {excitation}: {num_channel_frames} frames and {num_pulses} LED pulses; "
+                f"{session_id} {signal}: {num_channel_frames} frames and {num_pulses} LED pulses; "
                 "expected as many pulses as frames, or one pulse fewer (the last frame)."
             )
         if num_pulses < num_channel_frames and verbose:
-            print(f"{excitation}: leaving out the last frame, which has no LED pulse ({num_channel_frames} frames).")
-        interfaces[f"Imaging{excitation}"] = MesoscopicImagingMultiTiffSingleFrameInterface(
+            print(f"{signal}: leaving out the last frame, which has no LED pulse ({num_channel_frames} frames).")
+        interfaces[f"Imaging{signal}"] = MesoscopicImagingMultiTiffSingleFrameInterface(
             folder_path=folder_path,
             file_pattern=session_id,
             frame_side=CAMERA_TO_FRAME_SIDE[camera],
-            number_of_channels=len(EXCITATIONS),
+            number_of_channels=len(SIGNALS),
             channel_first_frame_index=first_frame_index,
             sampling_frequency=SAMPLING_FREQUENCY,
             num_frames=num_pulses,
-            metadata_key=f"raw_{excitation.lower()}",
+            metadata_key=f"raw_{signal.lower()}",
         )
-        conversion_options[f"Imaging{excitation}"] = dict(stub_test=stub_test, photon_series_type="OnePhotonSeries")
-    for excitation, (_, _, dff_channel) in EXCITATIONS.items():
-        interfaces[f"DFFImaging{excitation}"] = ProcessedImagingInterface(
+        conversion_options[f"Imaging{signal}"] = dict(stub_test=stub_test, photon_series_type="OnePhotonSeries")
+    for signal, (_, _, dff_channel) in SIGNALS.items():
+        interfaces[f"DFFImaging{signal}"] = ProcessedImagingInterface(
             file_path=parcellation_folder_path / "final_dFoF.mat",
             process_type=dff_channel,
             sampling_frequency=SAMPLING_FREQUENCY,
-            metadata_key=f"dff_{excitation.lower()}",
+            metadata_key=f"dff_{signal.lower()}",
         )
-        conversion_options[f"DFFImaging{excitation}"] = dict(
+        conversion_options[f"DFFImaging{signal}"] = dict(
             stub_test=stub_test, photon_series_type="OnePhotonSeries", parent_container="processing/ophys"
         )
 
@@ -193,7 +193,7 @@ def session_to_nwb(
         file_path=next(parcellation_folder_path.glob(f"green_{session_id}*.mat")),
         sampling_frequency=SAMPLING_FREQUENCY,
         image_size=[256, 256],
-        metadata_key="parcellation",
+        metadata_key="lssc",
     )
     conversion_options["ParcellsSegmentation"] = dict(stub_test=stub_test)
     interfaces["AllenParcels"] = AllenParcelsInterface(
@@ -267,8 +267,9 @@ def session_to_nwb(
 
     # Shuffle before gzip for the raw (uint16) and DF/F (float32) images
     backend_configuration = converter.get_default_backend_configuration(nwbfile=nwbfile, backend="hdf5")
-    for location, dataset_configuration in backend_configuration.dataset_configurations.items():
-        if "OnePhotonSeries" in location and location.endswith("/data"):
+    for dataset_configuration in backend_configuration.dataset_configurations.values():
+        neurodata_object = nwbfile.objects[dataset_configuration.object_id]
+        if isinstance(neurodata_object, OnePhotonSeries) and dataset_configuration.dataset_name == "data":
             dataset_configuration.compressors = ["shuffle", "gzip"]
     configure_and_write_nwbfile(
         nwbfile=nwbfile, nwbfile_path=nwbfile_path, backend_configuration=backend_configuration, metadata=metadata
