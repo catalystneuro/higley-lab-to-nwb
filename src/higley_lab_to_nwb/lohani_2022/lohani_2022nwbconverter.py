@@ -1,7 +1,5 @@
 """Converter for the Lohani 2022 sessions."""
 
-import warnings
-
 import numpy as np
 from neuroconv import ConverterPipe
 
@@ -22,21 +20,17 @@ EXCITATIONS = dict(
 def _set_frame_times(interface, pulse_times: np.ndarray, first_pulse_index: int, name: str) -> None:
     """Time frame i of an imaging or segmentation interface at LED pulse first_pulse_index + i.
 
-    When the channel has fewer pulses than frames, which should not happen, only the first frame is placed on its
-    pulse, the rest follow at the nominal rate, and a warning says so.
+    Every frame must have a pulse; the raw imaging interfaces are built with no more frames than their LED pulses.
     """
     alignment = interface.temporal_alignment
     key = alignment.keys()[0]
     num_frames = len(alignment[key].get_times())
     frame_pulse_times = pulse_times[first_pulse_index : first_pulse_index + num_frames]
-    if len(frame_pulse_times) == num_frames:
-        alignment[key].set_times(frame_pulse_times)
-    else:
-        warnings.warn(
-            f"{name}: {num_frames} frames but only {len(frame_pulse_times)} LED pulses from pulse "
-            f"{first_pulse_index}; writing the first frame at its pulse and the rest at the nominal rate."
+    if len(frame_pulse_times) != num_frames:
+        raise ValueError(
+            f"{name}: {num_frames} frames but only {len(frame_pulse_times)} LED pulses from pulse {first_pulse_index}."
         )
-        alignment[key].move_earliest_observation_to(pulse_times[first_pulse_index])
+    alignment[key].set_times(frame_pulse_times)
 
 
 class Lohani2022NWBConverter(ConverterPipe):

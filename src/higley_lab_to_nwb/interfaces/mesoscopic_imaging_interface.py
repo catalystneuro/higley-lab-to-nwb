@@ -67,6 +67,7 @@ class MesoscopicImagingMultiTiffSingleFrameInterface(BaseImagingExtractorInterfa
         channel_first_frame_index: int,
         sampling_frequency: float,
         frame_side: Literal["left", "right"] = "left",
+        num_frames: int | None = None,
         metadata_key: str | None = None,
         photon_series_type: Literal["OnePhotonSeries", "TwoPhotonSeries"] = "OnePhotonSeries",
         verbose: bool = False,
@@ -86,6 +87,8 @@ class MesoscopicImagingMultiTiffSingleFrameInterface(BaseImagingExtractorInterfa
             The frame rate of one channel, in Hz.
         frame_side : {"left", "right"}
             The half of the frame (camera) to keep.
+        num_frames : int, optional
+            Keep only the first num_frames frames of the channel. All frames by default.
         metadata_key : str, optional
             The key of this series in metadata["Ophys"]["MicroscopySeries"].
         """
@@ -96,6 +99,7 @@ class MesoscopicImagingMultiTiffSingleFrameInterface(BaseImagingExtractorInterfa
             channel_first_frame_index=channel_first_frame_index,
             sampling_frequency=sampling_frequency,
             frame_side=frame_side,
+            num_frames=num_frames,
             metadata_key=metadata_key,
             photon_series_type=photon_series_type,
             verbose=verbose,

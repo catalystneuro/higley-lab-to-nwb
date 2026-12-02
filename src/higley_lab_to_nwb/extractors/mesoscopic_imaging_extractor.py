@@ -123,6 +123,7 @@ class MesoscopicImagingMultiTiffSingleFrameExtractor(ImagingExtractor):
         sampling_frequency: float,
         frame_side: Literal["left", "right"] = "left",
         file_pattern: str = "",
+        num_frames: int | None = None,
     ) -> None:
         """
         Parameters
@@ -139,12 +140,21 @@ class MesoscopicImagingMultiTiffSingleFrameExtractor(ImagingExtractor):
             The half of the frame to keep.
         file_pattern : str
             The prefix of the TIFF file names.
+        num_frames : int, optional
+            Keep only the first num_frames frames of the channel. All frames by default.
         """
         if frame_side not in ("left", "right"):
             raise ValueError("frame_side must be either 'left' or 'right'.")
         super().__init__()
         tiff_file_paths = natsorted(Path(folder_path).glob(file_pattern + "*.tif"))
         self._selected_tiff_file_paths = tiff_file_paths[channel_first_frame_index::number_of_channels]
+        if num_frames is not None:
+            if num_frames > len(self._selected_tiff_file_paths):
+                raise ValueError(
+                    f"num_frames ({num_frames}) is more than the {len(self._selected_tiff_file_paths)} frames "
+                    f"of the channel."
+                )
+            self._selected_tiff_file_paths = self._selected_tiff_file_paths[:num_frames]
         self._num_samples = len(self._selected_tiff_file_paths)
         self.frame_side = frame_side
         self._sampling_frequency = sampling_frequency
