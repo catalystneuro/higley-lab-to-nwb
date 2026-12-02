@@ -207,8 +207,17 @@ def session_to_nwb(
     # Face video and its FaceMap output
     video_file_path = next(folder_path.glob(f"{search_pattern}*.avi")).resolve()
     interfaces["Video"] = ExternalVideoInterface(file_paths=[video_file_path], metadata_key="face_video")
+    # The FaceMap output is in the raw session folder, or for some sessions only in the parcellation folder
+    facemap_file_paths = [
+        *folder_path.glob(f"{search_pattern}*_proc.mat"),
+        *parcellation_folder_path.glob(f"{search_pattern}*_proc.mat"),
+    ]
+    if not facemap_file_paths:
+        raise FileNotFoundError(
+            f"No FaceMap output ({search_pattern}*_proc.mat) in {folder_path} or {parcellation_folder_path}."
+        )
     interfaces["Facemap"] = FacemapInterface(
-        file_path=next(folder_path.glob(f"{search_pattern}*_proc.mat")),
+        file_path=facemap_file_paths[0],
         video_file_path=video_file_path,
         metadata_key="facemap",
     )
