@@ -233,7 +233,9 @@ def session_to_nwb(
     editable_metadata = load_dict_from_file(metadata_dir_path / "lohani_2022_metadata.yaml")
     session_descriptions = editable_metadata.pop("SessionDescriptions")
     metadata["NWBFile"]["session_description"] = session_descriptions[session_type]
-    metadata = dict_deep_update(metadata, editable_metadata)
+    # Its lists (experimenters, publications, the ontology terms of a value) replace any default; merged item by item,
+    # lists of dicts are matched on a "name" key, which ontology terms do not have
+    metadata = dict_deep_update(metadata, editable_metadata, append_list=False)
     metadata = dict_deep_update(
         metadata, load_dict_from_file(metadata_dir_path / "metadata" / "lohani_2022_ophys_metadata.yaml")
     )

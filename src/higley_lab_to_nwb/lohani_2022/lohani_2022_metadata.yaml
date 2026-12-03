@@ -33,10 +33,13 @@ ExternalResources:
       id: NCBITaxon:10090
       uri: http://purl.obolibrary.org/obo/NCBITaxon_10090
   anatomical_structures:
-    # The Allen CCF name for the neocortex; UBERON lists "isocortex" as a synonym of neocortex
+    # The Allen Mouse Brain Atlas term (structure 315 of structure graph 1, the graph of the Allen parcels'
+    # allen_structure_id), and UBERON, which lists "isocortex" as a synonym of neocortex
     Isocortex:
-      id: UBERON:0001950
-      uri: http://purl.obolibrary.org/obo/UBERON_0001950
+      - id: MBA:315
+        uri: https://purl.brain-bican.org/ontology/mbao/MBA_315
+      - id: UBERON:0001950
+        uri: http://purl.obolibrary.org/obo/UBERON_0001950
 # Not NWB metadata: session_to_nwb picks the NWBFile session_description by the session type in the session id.
 SessionDescriptions:
   spont: Dual-color mesoscopic imaging of ACh (ACh3.0) and calcium (jRCaMP1b) across the dorsal neocortex of an awake mouse, head-fixed and free to run on a cylindrical wheel, during the second half of the light cycle. Wheel motion was recorded with a magnetic angle sensor (Digikey), and the face (pupil and facial movement, analysed with FaceMap) with a CMOS camera (Blackfly S USB3, FLIR) at 10 Hz under infrared illumination. No stimuli were presented.
