@@ -280,7 +280,7 @@ def session_to_nwb(
 if __name__ == "__main__":
     root_path = Path("H:/")
     data_dir_path = root_path / "Higley-CN-data-share"
-    output_dir_path = root_path / "Higley-conversion_nwb"
+    output_dir_path = Path("E:/Higley-conversion_nwb")
     session_id = "11232019_grabAM07_spont"
     date, subject_id, _ = session_id.split("_", 2)
     session_to_nwb(

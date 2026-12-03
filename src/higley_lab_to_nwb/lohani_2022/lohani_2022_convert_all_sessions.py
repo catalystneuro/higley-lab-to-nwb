@@ -8,7 +8,8 @@ from higley_lab_to_nwb.lohani_2022.lohani_2022_convert_session import session_to
 
 root_path = Path("H:/")
 data_dir_path = root_path / "Higley-CN-data-share"
-output_dir_path = root_path / "Higley-conversion_nwb"
+# Written to another drive than the source data, which is about 1.7x faster than reading and writing on H:
+output_dir_path = Path("E:/Higley-conversion_nwb")
 allen_parcels_file_path = data_dir_path / "parcells_updated121519.mat"
 stub_test = False
 verbose = True
