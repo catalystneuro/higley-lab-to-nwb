@@ -1,3 +1,4 @@
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Literal
 from warnings import warn
@@ -160,19 +161,54 @@ class MesoscopicImagingMultiTiffSingleFrameExtractor(ImagingExtractor):
         self._sampling_frequency = sampling_frequency
         self._columns = slice(None, 512) if frame_side == "left" else slice(512, None)
 
+        # Every file is read with a single read() and the pixels are taken at the offset of the first file, which is
+        # much faster than opening each file with tifffile. Each file must have the first file's header and size.
+        first_file_path = self._selected_tiff_file_paths[0]
+        with tifffile.TiffFile(first_file_path) as tif:
+            page = tif.pages[0]
+            if page.compression != 1 or len(page.dataoffsets) != 1 or page.ndim != 2:
+                raise ValueError(f"{first_file_path} is not a single uncompressed 2D frame stored in one strip.")
+            self._data_offset = page.dataoffsets[0]
+            self._frame_shape = page.shape
+            self._dtype = page.dtype
+        first_file_bytes = Path(first_file_path).read_bytes()
+        self._header = first_file_bytes[:8]
+        self._file_size = len(first_file_bytes)
+        self._read_pool = ThreadPoolExecutor(max_workers=8)
+        # The next buffer is read in the background while the current one is compressed and written
+        self._prefetch_pool = ThreadPoolExecutor(max_workers=1)
+        self._prefetched = None  # (start_sample, end_sample, future)
+
+    def _read_frame(self, file_path: Path) -> np.ndarray:
+        with open(file_path, "rb") as file:
+            file_bytes = file.read()
+        if len(file_bytes) != self._file_size or file_bytes[:8] != self._header:
+            raise ValueError(f"{file_path} does not have the header and size of the first TIFF file of the channel.")
+        num_pixels = self._frame_shape[0] * self._frame_shape[1]
+        frame = np.frombuffer(file_bytes, dtype=self._dtype, count=num_pixels, offset=self._data_offset)
+        return frame.reshape(self._frame_shape)[:, self._columns]
+
+    def _read_frames(self, start_sample: int, end_sample: int) -> np.ndarray:
+        frames = list(self._read_pool.map(self._read_frame, self._selected_tiff_file_paths[start_sample:end_sample]))
+        return np.stack(frames).transpose((0, 2, 1))
+
     def get_series(self, start_sample: int | None = None, end_sample: int | None = None) -> np.ndarray:
         start_sample = 0 if start_sample is None else start_sample
         end_sample = self._num_samples if end_sample is None else end_sample
-        video = np.stack(
-            [
-                tifffile.memmap(file_path, mode="r")[:, self._columns]
-                for file_path in self._selected_tiff_file_paths[start_sample:end_sample]
-            ]
-        )
-        return video.transpose((0, 2, 1))
+        if self._prefetched is not None and self._prefetched[:2] == (start_sample, end_sample):
+            video = self._prefetched[2].result()
+        else:
+            video = self._read_frames(start_sample, end_sample)
+        self._prefetched = None
+        # Prefetch only when reading buffers, not for single frames
+        if end_sample < self._num_samples and end_sample - start_sample > 2:
+            next_end_sample = min(end_sample + (end_sample - start_sample), self._num_samples)
+            future = self._prefetch_pool.submit(self._read_frames, end_sample, next_end_sample)
+            self._prefetched = (end_sample, next_end_sample, future)
+        return video
 
     def get_image_shape(self) -> tuple[int, int]:
-        return self.get_series(start_sample=0, end_sample=1).shape[1:]
+        return (len(range(self._frame_shape[1])[self._columns]), self._frame_shape[0])
 
     def get_num_samples(self) -> int:
         return self._num_samples
@@ -181,7 +217,7 @@ class MesoscopicImagingMultiTiffSingleFrameExtractor(ImagingExtractor):
         return self._sampling_frequency
 
     def get_dtype(self) -> np.dtype:
-        return self.get_series(start_sample=0, end_sample=1).dtype
+        return np.dtype(self._dtype)
 
     def get_native_timestamps(self, start_sample: int | None = None, end_sample: int | None = None) -> None:
         return None
