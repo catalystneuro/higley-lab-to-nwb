@@ -99,7 +99,12 @@ def session_to_nwb(
     wheel_speed_data, wheel_sampling_frequency = get_channel_trace_from_mat(
         file_path=signals_file_path, variable_name="wheelspeed"
     )
+    # All locomotion epochs; "wheelOn" holds only the onsets the lab's code selects as transitions into locomotion
     wheel_on_times, wheel_off_times = get_event_times_from_mat(
+        file_path=signals_file_path, start_time_variable_name="allwheelon", end_time_variable_name="allwheeloff"
+    )
+    wheel_on_times, wheel_off_times = np.atleast_1d(wheel_on_times), np.atleast_1d(wheel_off_times)
+    transition_on_times, _ = get_event_times_from_mat(
         file_path=signals_file_path, start_time_variable_name="wheelOn", end_time_variable_name="wheelOff"
     )
     interfaces["ProcessedWheelSignal"] = ProcessedBehaviorInterface(
@@ -107,12 +112,17 @@ def session_to_nwb(
         sampling_frequency=wheel_sampling_frequency,
         wheel_on_times=wheel_on_times,
         wheel_off_times=wheel_off_times,
+        is_transition=np.isin(wheel_on_times, np.atleast_1d(transition_on_times)).tolist(),
+        is_transition_description="True if the epoch is a transition into locomotion: it starts more than 10 s after "
+        "imaging starts and at least 10 s after the end of the previous locomotion epoch, lasts at least 5 s, and "
+        "starts at least 5 s after the previous stimulus and at least 5 s before the next one.",
         wheel_speed_unit="m/s",
         wheel_speed_description="Wheel speed, computed by the lab's preprocessing code (wheel_changepoints.m) "
         "as the differential of the unwrapped wheel distance, smoothed with a Gaussian window 0.5 s long. "
         "The speed is signed: negative values are backward turns of the wheel. The wheel position was read by a "
         "magnetic angle sensor (Digikey). The paper reports speed in cm/s; the lab's code computes it in m/s.",
-        wheel_activation_description="Locomotion epochs (wheelOn and wheelOff in the lab's smrx_signals.mat). The "
+        wheel_activation_description="All locomotion epochs (allwheelon and allwheeloff in the lab's smrx_signals.mat); "
+        "is_transition marks the transitions into locomotion. The "
         "Methods detect locomotion as change points of the wheel speed, from a moving standard deviation in 2 s "
         "windows with a threshold of 0.005, and remove epochs shorter than 1 s or with a mean speed below 2 cm/s.",
     )

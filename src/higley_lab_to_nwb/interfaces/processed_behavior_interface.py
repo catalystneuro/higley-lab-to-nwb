@@ -24,6 +24,8 @@ class ProcessedBehaviorInterface(BaseDataInterface):
         wheel_speed_unit: str = "unknown",
         wheel_speed_description: str = "Wheel speed",
         wheel_activation_description: str = "Intervals for each wheel on-off signal",
+        is_transition: list = None,
+        is_transition_description: str = None,
         verbose: bool = False,
     ):
         """
@@ -43,6 +45,11 @@ class ProcessedBehaviorInterface(BaseDataInterface):
                 Description of the wheel speed trace.
             wheel_activation_description: str, default: "Intervals for each wheel on-off signal"
                 Description of the WheelActivation intervals table.
+            is_transition: list, default: None
+                For each interval, whether its onset is a transition into locomotion, as the lab's analysis selects
+                them. Written as the is_transition column when given.
+            is_transition_description: str, default: None
+                Description of the is_transition column; required with is_transition.
         """
 
         super().__init__(verbose=verbose)
@@ -53,6 +60,10 @@ class ProcessedBehaviorInterface(BaseDataInterface):
         self.wheel_speed_unit = wheel_speed_unit
         self.wheel_speed_description = wheel_speed_description
         self.wheel_activation_description = wheel_activation_description
+        if is_transition is not None and (len(is_transition) != len(wheel_on_times) or not is_transition_description):
+            raise ValueError("is_transition needs one value per interval and a description.")
+        self.is_transition = is_transition
+        self.is_transition_description = is_transition_description
 
     def add_wheel_speed(self, nwbfile: NWBFile, metadata: dict, stub_test: bool = False) -> None:
 
@@ -76,15 +87,15 @@ class ProcessedBehaviorInterface(BaseDataInterface):
             description=self.wheel_activation_description,
         )
         intervals_table.add_column(name="HED", description="HED annotation of each interval.", col_cls=HedTags)
+        if self.is_transition is not None:
+            intervals_table.add_column(name="is_transition", description=self.is_transition_description)
         n_frames = 100 if stub_test and len(self.wheel_on_times) > 100 else len(self.wheel_on_times)
 
         for frame in range(n_frames):
-            intervals_table.add_row(
-                start_time=self.wheel_on_times[frame],
-                stop_time=self.wheel_off_times[frame],
-                HED=WHEEL_ACTIVATION_HED,
-                check_ragged=False,
-            )
+            row = dict(start_time=self.wheel_on_times[frame], stop_time=self.wheel_off_times[frame])
+            if self.is_transition is not None:
+                row.update(is_transition=bool(self.is_transition[frame]))
+            intervals_table.add_row(**row, HED=WHEEL_ACTIVATION_HED, check_ragged=False)
 
         add_hed_schema(nwbfile)
         nwbfile.add_time_intervals(intervals_table)
